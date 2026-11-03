@@ -564,6 +564,8 @@
                     scoresObj.chat.avgTheory = getAvg(scoresObj.chat.visuals + scoresObj.chat.gameplay + scoresObj.chat.sound + scoresObj.chat.tech + scoresObj.chat.atmosphere, 5);
                     scoresObj.me.avgTheory = getAvg(scoresObj.me.visuals + scoresObj.me.gameplay + scoresObj.me.sound + scoresObj.me.tech + scoresObj.me.atmosphere, 5);
 
+                    const showHours = info.showHours !== false;
+                    const showStatus = info.showStatus !== false;
                     const hours = info.hours || info.episodesTotal || '?';
                     const status = info.status || 'Без статуса';
 
@@ -576,7 +578,9 @@
                         title: title, 
                         coverUrl: gameData.coverUrl || '',
                         hours: safeNum(hours), 
-                        badgeText: `${status} • ${hours} ч.`,
+                        badgeText: showStatus && showHours ? `${status} • ${hours} ч.` : showStatus ? status : showHours ? `${hours} ч.` : '',
+                        showStatus: showStatus,
+                        showHours: showHours,
                         release_year: parseInt(info.year) || 0, 
                         az: title.toLowerCase(),
                         tier: sc.tier || 'UNRANKED', 
@@ -754,7 +758,7 @@
                 const cardHtml = `
                 <div class="card-container" id="card-${safeDomId}" data-cover="${safeCoverUrl}" onmouseenter="openHubPreview(${index})" onmouseleave="closeHubPreview()" onclick="window.location.href='${detailsLink}'" style="--card-color: #283325; --card-border: rgba(40, 51, 37, 0.8); --card-shadow: rgba(0,0,0,0.5); --card-shadow-hover: rgba(166, 227, 161, 0.25);">
                     <div class="card-face" style="background-image: url('${safeCoverUrl}');">
-                        <div class="ep-badge">${f.badgeText}</div>
+                        ${f.badgeText ? `<div class="ep-badge">${f.badgeText}</div>` : ''}
                         <div class="front-overlay">
                             ${labelHtml}
                             <div class="scores-row">
