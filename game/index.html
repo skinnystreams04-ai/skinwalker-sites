@@ -451,27 +451,33 @@
             setInterval(updateOnline, 60000); 
         }
 
-        const DATA_REQUEST_TIMEOUT = 8000;
-        async function fetchDataJson(url) {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), DATA_REQUEST_TIMEOUT);
-            let response;
-            try {
-                response = await fetch(url, { cache: 'no-store', signal: controller.signal });
-            } finally {
-                clearTimeout(timeoutId);
+        const DATA_REQUEST_TIMEOUT = 12000;
+        async function fetchDataJson(url, attempts = 2) {
+            let lastError;
+            for (let attempt = 0; attempt < attempts; attempt++) {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), DATA_REQUEST_TIMEOUT);
+                try {
+                    const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+                    if (!response.ok) throw new Error(`Data request failed: ${response.status}`);
+                    return await response.json();
+                } catch (error) {
+                    lastError = error;
+                    if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, 500));
+                } finally {
+                    clearTimeout(timeoutId);
+                }
             }
-            if (!response.ok) throw new Error(`Data request failed: ${response.status}`);
-            return response.json();
+            throw lastError;
         }
 
         let initPromise = null;
+        let hasLoadedAppData = false;
         async function loadAppData() {
-            try {
-                window.globalUsersDB = (await fetchDataJson(`${FIREBASE_BASE}/global_users.json`)) || {};
-            } catch(e) { console.warn("Не удалось загрузить базу пользователей", e); }
-
-            await Promise.race([checkTwitchAuth(), new Promise(resolve => setTimeout(resolve, 8000))]);
+            fetchDataJson(`${FIREBASE_BASE}/global_users.json`)
+                .then(data => { window.globalUsersDB = data || {}; })
+                .catch(e => console.warn("Не удалось загрузить базу пользователей", e));
+            checkTwitchAuth().catch(e => console.warn("Не удалось проверить Twitch-сессию", e));
 
             try {
                 const [data, commData] = await Promise.all([
@@ -592,6 +598,7 @@
                 document.getElementById('controls-bar').style.display = 'flex';
                 document.getElementById('loading-screen').style.display = 'none';
                 document.getElementById('main-layout').style.display = 'flex';
+                hasLoadedAppData = true;
                 
                 initRoleVis();
                 toggleRoleSelect();
@@ -600,7 +607,7 @@
             } catch (e) {
                 console.error('Не удалось загрузить каталог игр:', e);
                 const loading = document.getElementById('loading-screen');
-                if (loading) {
+                if (loading && !hasLoadedAppData) {
                     loading.innerText = 'Не удалось загрузить данные. Повторите попытку.';
                     loading.style.display = 'flex';
                 }
